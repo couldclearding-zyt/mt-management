@@ -1,0 +1,83 @@
+/* 明泰船舶(MT Power)自定义主题：白色基调 + 品牌蓝 + 官网藏青。 */
+:root
+{
+  /* 品牌蓝色板（取自 logo 蓝 #1f5aa8 与官网藏青 #0b1f3a/#07152a） */
+  --color-primary-50:  #eef4fc;
+  --color-primary-100: #d9e7f8;
+  --color-primary-200: #b3cff1;
+  --color-primary-300: #85b0e5;
+  --color-primary-400: #538bd6;
+  --color-primary-500: #1f5aa8;
+  --color-primary-600: #1a4e92;
+  --color-primary-700: #16417b;
+  --color-primary-800: #123463;
+  --color-primary-900: #0b1f3a;
+  --color-primary-950: #07152a;
+
+  --color-primary-50-rgb:  238, 244, 252;
+  --color-primary-100-rgb: 217, 231, 248;
+  --color-primary-200-rgb: 179, 207, 241;
+  --color-primary-300-rgb: 133, 176, 229;
+  --color-primary-400-rgb: 83, 139, 214;
+  --color-primary-500-rgb: 31, 90, 168;
+  --color-primary-600-rgb: 26, 78, 146;
+  --color-primary-700-rgb: 22, 65, 123;
+  --color-primary-800-rgb: 18, 52, 99;
+  --color-primary-900-rgb: 11, 31, 58;
+  --color-primary-950-rgb: 7, 21, 42;
+
+  /* 官网风格：白色侧边菜单 */
+  --zt-menu-bg: #ffffff!important;
+  --zt-menu-text-color: rgba(11, 31, 58, .72);
+  --zt-menu-text-active: #1f5aa8;
+  --zt-menu-hover-bg: rgba(31, 90, 168, .10);
+  --zt-menu-active-bg: rgba(31, 90, 168, .14);
+
+  --zt-header-bg: #ffffff;
+  --zt-header-color: #0b1f3a;
+  --zt-header-border: transparent;
+  --zt-apps-bar-bg: #ffffff;
+  --zt-page-bg: #f5f7fa!important;
+}
+
+/* 白色菜单上的分组容器底色 */
+#menuNav, #spaceHeading {background-color: rgba(11, 31, 58, .05);}
+
+/* 菜单与内容区分隔线 */
+#menu {border-right: 1px solid rgba(11, 31, 58, .10);}
+
+/* 菜单图标默认色 */
+#menu .nav > li > a > .icon {color: rgba(11, 31, 58, .55);}
+#menu .nav > li > a.active > .icon, #menu .nav > li > a:hover > .icon {color: #1f5aa8;}
+
+/* 当前栏目：浅蓝底 + 左侧品牌蓝指示条，位置一目了然 */
+#menu .nav > li > a.active {box-shadow: inset 3px 0 0 #1f5aa8;}
+
+/* 底部分组标签栏在白色底栏上的可见性 */
+#appTabs > li + li::before {background: rgba(11, 31, 58, .25); opacity: 1;}
+
+/* ===== 顶栏 / 页面头 / 导航栏视觉融合为白色通栏 ===== */
+#topBar {box-shadow: none; padding: 0 2.5rem;}
+#header {box-shadow: none!important; border-bottom: none;}
+#mainNavbar {box-shadow: none!important; border-bottom: 1px solid rgba(11, 31, 58, .08);}
+
+/* 页面头右侧按钮在白色背景上的配色 */
+#toolbar > #pageToolbar + .toolbar > .btn {background-color: rgba(11, 31, 58, .06); color: var(--color-primary-700);}
+#pageToolbar > .btn {color: var(--color-primary-700);}
+#heading #dropmenu .btn {background-color: rgba(11, 31, 58, .05);}
+
+/* ===== 左侧菜单始终展开，文字醒目显示 ===== */
+#menuToggleNav {display: none;}
+
+/* 菜单文字：更大、加粗、深色 */
+#menu .nav > li > a {gap: 8px;}
+#menu .nav > li > a > .text {font-size: 13px; font-weight: 600; color: #0b1f3a; letter-spacing: .02em;}
+#menu .nav > li > a.active > .text, #menu .nav > li > a:hover > .text {color: #1f5aa8;}
+#menu .nav > li > a > .icon {font-size: 20px!important; color: rgba(11, 31, 58, .7);}
+
+/* 即使折叠状态残留也强制显示文字 */
+body.hide-menu {--zt-menu-width: 120px!important;}
+.hide-menu #menu .nav > li > a > .text {display: inline!important;}
+.hide-menu #menu .nav > li > a {justify-content: flex-start!important;}
+.hide-menu #menu .nav > li {padding: 4px 8px!important;}
+.hide-menu #spaceHeading > .text {display: block!important;}
