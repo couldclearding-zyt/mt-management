@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><style>body{font-family:monospace;padding:20px}</style></head>
+<body>
+<div id="log"></div>
+<script>
+var config = {skipRedirect: true, debug: false};
+window.addEventListener('error', function(e){
+  document.getElementById('log').insertAdjacentHTML('beforeend',
+    '<pre style="color:red">ERR: ' + e.message + ' @ ' + (e.filename||'') + ':' + e.lineno + '</pre>');
+});
+</script>
+<script src="/js/zui3/zui.zentao.js?v=22.0"></script>
+<script src="/js/zui3/zin.js?v=22.0"></script>
+<div id="t" zui-create zui-create-dtable='{"cols":[{"name":"id","title":"ID"},{"name":"n","title":"名称"}],"data":[{"id":1,"n":"测试行"}],"className":"shadow ring rounded"}'></div>
+<script>
+document.getElementById('log').insertAdjacentHTML('beforeend',
+  '<pre>zui=' + (typeof window.zui) + ', $=' + (typeof window.$) + ', zin=' + (typeof window.zin) + '</pre>');
+</script>
+</body>
+</html>

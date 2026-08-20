@@ -86,6 +86,14 @@ if(empty($_GET['onlybody']) || $_GET['onlybody'] != 'yes')
 #ocean-bg .ocean-error{position:absolute;left:12px;bottom:12px;color:rgba(255,255,255,.55);font-size:12px}
 #ocean-bg .ocean-hint{position:absolute;right:16px;bottom:14px;padding:5px 12px;border-radius:999px;background:rgba(7,21,42,.42);color:rgba(255,255,255,.85);font-size:12px;letter-spacing:.05em;pointer-events:none;transition:opacity 1.2s ease}
 #ocean-bg .ocean-hint.fade{opacity:0}
+#ocean-bg .ocean-pause{position:absolute;left:16px;bottom:14px;padding:5px 14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(7,21,42,.42);color:rgba(255,255,255,.9);font-size:12px;letter-spacing:.05em;cursor:pointer;transition:background .2s ease}
+#ocean-bg .ocean-pause:hover{background:rgba(7,21,42,.68)}
+#ocean-bg .ocean-pause.paused{background:rgba(31,90,168,.78);border-color:rgba(255,255,255,.55)}
+#ocean-bg .ocean-tod{position:absolute;left:16px;bottom:48px;display:flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(7,21,42,.42)}
+#ocean-bg .ocean-tod input[type=range]{width:170px;margin:0;cursor:pointer;accent-color:#3f8ef7}
+#ocean-bg .ocean-tod input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#0b1f3a 0%,#f7b733 25%,#87ceeb 50%,#f7b733 75%,#0b1f3a 100%)}
+#ocean-bg .ocean-tod input[type=range]::-webkit-slider-thumb{margin-top:-5px}
+#ocean-bg .ocean-tod-label{color:rgba(255,255,255,.9);font-size:12px;min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
 #login,#info{position:relative;z-index:1}
 #loginPanel{background:rgba(255,255,255,.82);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 24px 70px rgba(7,21,42,.38)}
 #logo-box{background-image:none!important}
