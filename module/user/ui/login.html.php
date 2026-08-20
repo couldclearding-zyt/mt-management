@@ -95,6 +95,9 @@ if(empty($_GET['onlybody']) || $_GET['onlybody'] != 'yes')
 #ocean-bg .ocean-tod input[type=range]::-webkit-slider-thumb{margin-top:-5px}
 #ocean-bg .ocean-tod-label{color:rgba(255,255,255,.9);font-size:12px;min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
 #login,#info{position:relative;z-index:1}
+/* 登录页所有文字(含“静止画面”按钮、时间标签等)禁止选中复制;输入框内仍可选中以便粘贴账号密码 */
+#main,#ocean-bg{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+#main input,#main textarea,#ocean-bg input{-webkit-user-select:text;-moz-user-select:text;-ms-user-select:text;user-select:text}
 #loginPanel{background:rgba(255,255,255,.82);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 24px 70px rgba(7,21,42,.38)}
 #logo-box{background-image:none!important}
 </style>');
