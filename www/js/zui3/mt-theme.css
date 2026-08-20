@@ -66,18 +66,8 @@
 #pageToolbar > .btn {color: var(--color-primary-700);}
 #heading #dropmenu .btn {background-color: rgba(11, 31, 58, .05);}
 
-/* ===== 左侧菜单始终展开，文字醒目显示 ===== */
-#menuToggleNav {display: none;}
-
 /* 菜单文字：更大、加粗、深色 */
 #menu .nav > li > a {gap: 8px;}
 #menu .nav > li > a > .text {font-size: 13px; font-weight: 600; color: #0b1f3a; letter-spacing: .02em;}
 #menu .nav > li > a.active > .text, #menu .nav > li > a:hover > .text {color: #1f5aa8;}
 #menu .nav > li > a > .icon {font-size: 20px!important; color: rgba(11, 31, 58, .7);}
-
-/* 即使折叠状态残留也强制显示文字 */
-body.hide-menu {--zt-menu-width: 120px!important;}
-.hide-menu #menu .nav > li > a > .text {display: inline!important;}
-.hide-menu #menu .nav > li > a {justify-content: flex-start!important;}
-.hide-menu #menu .nav > li {padding: 4px 8px!important;}
-.hide-menu #spaceHeading > .text {display: block!important;}
