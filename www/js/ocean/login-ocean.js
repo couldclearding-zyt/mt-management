@@ -4,7 +4,8 @@
  *
  * 全部程序化生成,不依赖纹理、模型、HDRI 或任何外部素材:
  * - 10 组随机化 Gerstner 波(波长 5~40m、振幅 0.3~2.5、方向 360°、独立陡度/相位速度),
- *   波向随时间缓慢演变;高频毛细波叠加。
+ *   波向随时间缓慢演变;短波/毛细细节改由片元逐像素解析法线承担,避免网格混叠。
+ *   细节法线全部程序化噪声生成(域翘曲湍流 + 风场平流 + 相位抖动),无贴图、无平铺重复。
  * - 曲率驱动的瞬时碎波泡沫,随风拖尾、快速消散;水花粒子(Points,程序化圆点)。
  * - 虚拟海底地形(沙洲/海沟)多层水色渐变 + 次表面散射暖色透射。
  * - Schlick Fresnel + GGX 太阳闪光(高频闪烁) + 半球环境光 + 粗糙间接镜面。
@@ -278,8 +279,15 @@ import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js'
         scene.add(sky);
 
         /* ================= 海面 ================= */
+        /* 网格密度与抗混叠:波长接近/小于网格间距的短波在顶点位移中欠采样,
+           会产生明显的网格状莫尔纹;因此短波按 geomW 淡出几何位移,
+           改在片元着色器中逐像素叠加其解析法线(无混叠)。 */
+        const OCEAN_SIZE = 5200;
+        const OCEAN_SEGS = 384;                                        /* 顶点间距 ≈ 13.5m */
+        const gridPitch  = OCEAN_SIZE / OCEAN_SEGS;
+        const geomWeight = (L) => THREE.MathUtils.smoothstep(L, gridPitch * 1.6, gridPitch * 3.2);
         const waveA = waves.map(w => new THREE.Vector4(w.dirX, w.dirY, w.length, w.amp));
-        const waveB = waves.map(w => new THREE.Vector4(w.steep, w.speed, w.drift, 0));
+        const waveB = waves.map(w => new THREE.Vector4(w.steep, w.speed, w.drift, geomWeight(w.length)));
 
         const oceanUniforms = {
             time:      { value: 0 },
@@ -308,7 +316,8 @@ import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js'
                     float nx = 0.0, ny = 0.0, nz = 0.0;
                     float fold = 0.0;
 
-                    /* 10 组 Gerstner 波,方向随时间缓慢演变 */
+                    /* 10 组 Gerstner 波,方向随时间缓慢演变;
+                       短波按 uWaveB[i].w(geomW)淡出位移,由片元逐像素法线补回 */
                     for(int i = 0; i < ${WAVE_COUNT}; i++)
                     {
                         float ang = uWaveB[i].z * time;
@@ -321,27 +330,15 @@ import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js'
                         float Q = uWaveB[i].x / (k * A * float(${WAVE_COUNT}));
                         float f = k * (dot(D, xz) - c * time);
                         float S = sin(f), C = cos(f);
-                        pos.x += Q * A * D.x * C;
-                        pos.z += Q * A * D.y * C;
-                        pos.y += A * S;
-                        nx += D.x * k * A * C;
-                        nz += D.y * k * A * C;
-                        ny += Q * k * A * S;
-                        fold += Q * k * A * max(S, 0.0);           /* 曲率:碎波信号 */
+                        float gW = uWaveB[i].w;                        /* 几何位移权重(短波≈0) */
+                        pos.x += Q * A * D.x * C * gW;
+                        pos.z += Q * A * D.y * C * gW;
+                        pos.y += A * S * gW;
+                        nx += D.x * k * A * C * gW;
+                        nz += D.y * k * A * C * gW;
+                        ny += Q * k * A * S * gW;
+                        fold += Q * k * A * max(S, 0.0) * gW;          /* 曲率:碎波信号 */
                     }
-
-                    /* 高频毛细波(小振幅短波长正弦),叠加风生粗糙感 */
-                    float cap =
-                        0.045 * sin(dot(xz, vec2( 0.94, 0.34)) * 2.4 + time * 3.1) +
-                        0.035 * sin(dot(xz, vec2(-0.52, 0.86)) * 3.7 + time * 4.3) +
-                        0.025 * sin(dot(xz, vec2( 0.21,-0.98)) * 5.3 + time * 5.6);
-                    pos.y += cap;
-                    nx += 0.045 * 2.4 * 0.94 * cos(dot(xz, vec2( 0.94, 0.34)) * 2.4 + time * 3.1)
-                        + 0.035 * 3.7 * -0.52 * cos(dot(xz, vec2(-0.52, 0.86)) * 3.7 + time * 4.3)
-                        + 0.025 * 5.3 * 0.21 * cos(dot(xz, vec2( 0.21,-0.98)) * 5.3 + time * 5.6);
-                    nz += 0.045 * 2.4 * 0.34 * cos(dot(xz, vec2( 0.94, 0.34)) * 2.4 + time * 3.1)
-                        + 0.035 * 3.7 * 0.86 * cos(dot(xz, vec2(-0.52, 0.86)) * 3.7 + time * 4.3)
-                        + 0.025 * 5.3 * -0.98 * cos(dot(xz, vec2( 0.21,-0.98)) * 5.3 + time * 5.6);
 
                     vNormal   = normalize(vec3(-nx, 1.0 - ny, -nz));
                     vFold     = fold;
@@ -352,11 +349,12 @@ import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js'
             fragmentShader: NOISE_GLSL + SKY_GLSL + `
                 uniform float time;
                 uniform vec2  windDir;
+                uniform vec4 uWaveA[${WAVE_COUNT}];
+                uniform vec4 uWaveB[${WAVE_COUNT}];
                 varying vec3  vWorldPos;
                 varying vec3  vNormal;
                 varying float vFold;
 
-                /* GGX/Trowbridge-Reitz 法线分布高光 */
                 float ggx(vec3 N, vec3 V, vec3 L, float rough)
                 {
                     vec3  H = normalize(V + L);
@@ -378,96 +376,100 @@ import { OrbitControls } from '../vendor/three/addons/controls/OrbitControls.js'
                     float dayF   = smoothstep(-0.06, 0.28, sunY);
                     float sunVis = smoothstep(-0.10, 0.02, sunY);
 
-                    /* ---- 微表面法线:两层 FBM + 高频闪烁层 ---- */
-                    vec2 p1 = vWorldPos.xz * 0.30 + vec2(time * 0.055, time * 0.040);
-                    vec2 p2 = vWorldPos.xz * 1.15 + vec2(-time * 0.110, time * 0.085);
-                    float e = 0.30;
+                    vec2 wN  = normalize(windDir);
+                    vec2 wP  = vec2(-wN.y, wN.x);
+                    vec2 wxz = vWorldPos.xz;
+                    float dist = length(cameraPosition - vWorldPos);
+
+                    /* Nested Domain Warping for Chaotic Turbulence */
+                    vec2 warp1 = vec2(fbm(wxz * 0.04 + time * 0.015), fbm(wxz * 0.04 - time * 0.012));
+                    vec2 warp2 = vec2(fbm(wxz * 0.1 + warp1 * 3.0), fbm(wxz * 0.1 - warp1 * 3.0));
+                    vec2 finalWarp = warp1 * 2.0 + warp2 * 1.5;
+
+                    vec2 wxzW = vec2(dot(wxz, wN), dot(wxz, wP));
+                    vec2 p1 = wxz * 0.35 + finalWarp * 2.8 + wN * time * 0.08;
+                    vec2 p2 = wxzW * vec2(0.9, 1.8) + finalWarp * 4.0 + vec2(time * 0.45, time * 0.07);
+                    vec2 p3 = wxz * 5.0 + finalWarp * 8.0 + wN * time * 0.6;
+                    
+                    float e = 0.25;
                     float n0 = fbm(p1);
                     vec2 g1 = vec2(fbm(p1 + vec2(e, 0.0)) - n0, fbm(p1 + vec2(0.0, e)) - n0);
                     float m0 = fbm(p2);
                     vec2 g2 = vec2(fbm(p2 + vec2(e, 0.0)) - m0, fbm(p2 + vec2(0.0, e)) - m0);
-                    /* 高频 sparkle 层:快速变化,让太阳闪光密集闪烁 */
-                    vec2 p3 = vWorldPos.xz * 4.0 + vec2(time * 0.55, -time * 0.42);
+                    vec2 g2w = wN * g2.x + wP * g2.y;
                     float s0 = vnoise(p3);
-                    vec2 g3 = vec2(vnoise(p3 + vec2(0.6, 0.0)) - s0, vnoise(p3 + vec2(0.0, 0.6)) - s0);
+                    vec2 g3 = vec2(vnoise(p3 + vec2(0.5, 0.0)) - s0, vnoise(p3 + vec2(0.0, 0.5)) - s0);
 
-                    vec3 N = normalize(vNormal + vec3(-(g1.x * 1.6 + g2.x * 0.7 + g3.x * 0.20), 0.0,
-                                                      -(g1.y * 1.6 + g2.y * 0.7 + g3.y * 0.20)));
+                    float phaseJit = fbm(wxz * 0.15 + finalWarp) - 0.5;
+                    float groupMod = 0.5 + 1.0 * fbm(wxz * 0.05 - wN * time * 0.12);
+                    float snx = 0.0, snz = 0.0;
+                    
+                    for(int i = 0; i < ${WAVE_COUNT}; i++)
+                    {
+                        float nW = 1.0 - uWaveB[i].w;
+                        float ang = uWaveB[i].z * time;
+                        float ca = cos(ang), sa = sin(ang);
+                        vec2 D0 = uWaveA[i].xy;
+                        vec2 D  = normalize(vec2(D0.x * ca - D0.y * sa, D0.x * sa + D0.y * ca));
+                        float A = uWaveA[i].w;
+                        float k = 6.28318530718 / uWaveA[i].z;
+                        float c = sqrt(9.8 / k) * uWaveB[i].y;
+                        float f = k * (dot(D, wxz) - c * time) + phaseJit * k * 4.0;
+                        float C = cos(f);
+                        snx += D.x * k * A * C * nW;
+                        snz += D.y * k * A * C * nW;
+                    }
+                    vec2 sn = vec2(snx, snz) * groupMod;
+
+                    float detailFade = 1.0 - smoothstep(400.0, 2000.0, dist);
+                    vec2 micro = (sn + g1 * 1.8 + g2w * 1.1 + g3 * 0.45) * mix(0.2, 1.0, detailFade);
+                    vec3 N = normalize(vNormal + vec3(-micro.x, 0.0, -micro.y));
 
                     vec3 V = normalize(cameraPosition - vWorldPos);
                     vec3 R = reflect(-V, N);
                     R.y = abs(R.y);
-                    vec3 skyRef = skyColor(normalize(R), 1.0);         /* 反射实时匹配天空(含云) */
+                    vec3 skyRef = skyColor(normalize(R), 1.0);
 
-                    /* ---- 虚拟海底地形:浅对比,保持水面颜色均匀自然 ---- */
-                    float seabed   = fbm(vWorldPos.xz * 0.004) * 7.0;
-                    float depth    = 16.0 - seabed - vWorldPos.y * 0.5;
-                    float shallowM = 1.0 - smoothstep(1.0, 9.0, depth);
-                    float midM     = smoothstep(2.0, 8.0, depth) * (1.0 - smoothstep(8.0, 15.0, depth));
-                    float deepM    = smoothstep(8.0, 16.0, depth);
-                    vec3 cShallow = vec3(0.33, 0.70, 0.66);             /* 亮绿松石 */
-                    vec3 cMid     = vec3(0.14, 0.54, 0.60);             /* 青绿 */
-                    vec3 cDeep    = vec3(0.07, 0.38, 0.50);             /* 深青 */
-                    vec3 cAbyss   = vec3(0.04, 0.28, 0.40);             /* 墨青 */
-                    vec3 waterCol = cShallow * shallowM + cMid * midM + mix(cDeep, cAbyss, smoothstep(12.0, 17.0, depth)) * deepM;
-                    waterCol *= mix(0.25, 1.0, dayF);                   /* 夜晚水体变暗 */
+                    /* Volumetric Subsurface Base */
+                    float depth = 16.0 - fbm(vWorldPos.xz * 0.004) * 7.0 - vWorldPos.y * 0.5;
+                    vec3 cMid = vec3(0.14, 0.54, 0.60);
+                    vec3 cDeep = vec3(0.05, 0.35, 0.48);
+                    vec3 waterCol = mix(cMid, cDeep, smoothstep(2.0, 14.0, depth)) * mix(0.2, 1.0, dayF);
 
-                    /* ---- 光照:太阳漫射 + 半球环境光(晨昏增强) ---- */
-                    vec3 sunCol = mix(vec3(1.0, 0.38, 0.12), vec3(1.0, 0.93, 0.80), clamp(sunY * 3.0, 0.0, 1.0));
                     float diff = max(dot(N, sunDir), 0.0) * sunVis;
-                    float duskF = 1.0 - smoothstep(0.0, 0.30, abs(sunY));
+                    vec3 sunCol = mix(vec3(1.0, 0.38, 0.12), vec3(1.0, 0.93, 0.80), clamp(sunY * 3.0, 0.0, 1.0));
                     vec3 hemiAmb = mix(vec3(0.016, 0.026, 0.052), vec3(0.36, 0.45, 0.52), dayF) * (N.y * 0.5 + 0.5);
-                    hemiAmb += vec3(0.42, 0.20, 0.09) * duskF * 0.40;
-                    vec3 moonDir = -sunDir;
-                    float moonAmb = (1.0 - dayF) * max(dot(N, moonDir), 0.0) * 0.05;
-                    waterCol *= (diff * sunCol * 0.9 + hemiAmb + moonAmb + 0.22);
+                    waterCol *= (diff * sunCol * 0.8 + hemiAmb + 0.25);
 
-                    /* ---- 次表面散射:浪峰迎光暖色透射 ---- */
-                    float sss = pow(max(dot(V, -sunDir), 0.0), 2.5) * clamp(vWorldPos.y * 0.35 + 0.2, 0.0, 1.0) * sunVis;
-                    waterCol += vec3(0.55, 0.28, 0.10) * sss * 0.30;
-                    waterCol += vec3(0.02, 0.20, 0.16) * sss * 0.55;
-
-                    /* ---- Fresnel(Schlick, F0=0.02):掠射角几乎全反射 ---- */
+                    /* Dynamic Roughness for GGX based on turbulence */
+                    float dynamicRoughness = mix(0.02, 0.08, clamp(length(micro) * 0.5, 0.0, 1.0));
+                    float glint = ggx(N, V, sunDir, dynamicRoughness);
+                    float sparkle = 0.4 + 1.6 * vnoise(vWorldPos.xz * 8.0 + finalWarp * 2.0 - time);
+                    
                     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
                     vec3 col = mix(waterCol, skyRef, clamp(fres, 0.0, 1.0));
+                    col += sunCol * glint * sparkle * 3.0 * sunVis;
 
-                    /* ---- 粗糙间接镜面(来自云层/天空的柔反射) ---- */
-                    vec3 RR = normalize(mix(R, vec3(0.0, 1.0, 0.0), 0.45));
-                    col += skyColor(RR, 1.0) * fres * 0.22 * mix(0.25, 1.0, dayF);
+                    /* Chaotic Foam Breakup */
+                    vec2 foamUV = vWorldPos.xz - wN * time * 2.5;
+                    float foamN = fbm(foamUV * vec2(0.6, 1.8) + finalWarp);
+                    float breakup = fbm(vWorldPos.xz * 2.5 + finalWarp * 3.0 + vec2(time * 0.9, time * 0.6));
+                    float crestSignal = vFold * 1.5 + (foamN - 0.5) * 0.6 + (breakup - 0.5) * 0.5;
+                    
+                    float foam = smoothstep(0.9, 1.15, crestSignal);
+                    foam *= 0.4 + 0.6 * sin(time * 8.0 + breakup * 30.0); 
+                    vec3 foamCol = vec3(0.95, 0.98, 1.0) * (diff * sunCol + hemiAmb + 0.3);
+                    col = mix(col, foamCol, clamp(foam, 0.0, 1.0) * 0.8);
 
-                    /* ---- 太阳闪光:GGX 集中光路 + sparkle 闪烁 ---- */
-                    float glint = ggx(N, V, sunDir, 0.038);
-                    float sparkle = 0.5 + 1.3 * vnoise(vWorldPos.xz * 6.0 + vec2(time * 1.3, -time * 0.9));
-                    col += sunCol * glint * sparkle * 2.6 * sunVis;
-                    col += sunCol * pow(max(dot(R, sunDir), 0.0), 90.0) * 0.10 * sunVis;
-                    /* 月光微光 */
-                    col += vec3(0.55, 0.65, 0.85) * ggx(N, V, moonDir, 0.06) * 0.35 * (1.0 - dayF);
-
-                    /* ---- 碎波泡沫:曲率驱动、风拖尾、快速消散 ---- */
-                    vec2 wind = normalize(windDir);
-                    vec2 foamUV = vWorldPos.xz - wind * time * 2.2;    /* 顺风拖尾 */
-                    float foamN = fbm(foamUV * vec2(0.55, 1.35));       /* 沿风向拉伸 */
-                    float breakup = fbm(vWorldPos.xz * 1.9 + vec2(time * 0.7, time * 0.4));
-                    float crestSignal = vFold * 1.3 + (foamN - 0.5) * 0.45 + (breakup - 0.5) * 0.35;
-                    float foam = smoothstep(0.88, 1.12, crestSignal);
-                    foam *= 0.55 + 0.45 * sin(time * 6.0 + breakup * 25.0);  /* 快速闪动消散 */
-                    foam = clamp(foam, 0.0, 1.0);
-                    vec3 foamCol = vec3(0.93, 0.96, 0.98) * (diff * sunCol + hemiAmb + moonAmb + 0.22);
-                    col = mix(col, foamCol, foam * 0.65);
-
-                    /* ---- 地平线雾化:瑞利近似,随高度/视角变化 ---- */
-                    float dist = length(cameraPosition - vWorldPos);
-                    float viewFlat = 1.0 - clamp(V.y, 0.0, 1.0);        /* 视线越平雾越重 */
-                    vec3 haze = skyColor(normalize(vec3(V.x, 0.015, V.z)), 1.0);
-                    float fogF = smoothstep(800.0, 2600.0, dist) * (0.55 + 0.45 * viewFlat);
-                    col = mix(col, haze, fogF);
+                    float fogF = smoothstep(600.0, 3000.0, dist) * (0.4 + 0.6 * (1.0 - clamp(V.y, 0.0, 1.0)));
+                    col = mix(col, skyColor(normalize(vec3(V.x, 0.015, V.z)), 1.0), fogF);
 
                     gl_FragColor = vec4(col, 1.0);
                 }
             `
         });
 
-        const oceanGeo = new THREE.PlaneGeometry(5200, 5200, 288, 288);
+        const oceanGeo = new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, OCEAN_SEGS, OCEAN_SEGS);
         oceanGeo.rotateX(-Math.PI / 2);
         const ocean = new THREE.Mesh(oceanGeo, oceanMat);
         ocean.frustumCulled = false;
