@@ -69,6 +69,29 @@ jsVar('loginTimeoutTip', $lang->user->error->loginTimeoutTip);
 $imgBasePath        = $config->webRoot . 'theme/default/images/main/';
 $logoVerticalMargin = !empty($config->safe->loginCaptcha) ? '80px' : '60px';
 set::zui(true);
+
+/* 明泰定制：登录页程序化海洋背景（非弹窗登录时渲染）。*/
+/* MT Power custom: procedural ocean backdrop on the login page. */
+if(empty($_GET['onlybody']) || $_GET['onlybody'] != 'yes')
+{
+    $oceanWebRoot = $config->webRoot;
+    html('
+<div id="ocean-bg" aria-hidden="true"></div>
+<script type="importmap">{"imports":{"three":"' . $oceanWebRoot . 'js/vendor/three/three.module.js"}}</script>
+<script type="module" src="' . $oceanWebRoot . 'js/ocean/login-ocean.js?v=' . $config->version . '"></script>
+<style>
+#ocean-bg{position:fixed;inset:0;z-index:0;overflow:hidden}
+#ocean-bg canvas{display:block;width:100%;height:100%}
+#ocean-bg .ocean-loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:rgba(255,255,255,.85);font-size:14px;letter-spacing:.1em}
+#ocean-bg .ocean-error{position:absolute;left:12px;bottom:12px;color:rgba(255,255,255,.55);font-size:12px}
+#ocean-bg .ocean-hint{position:absolute;right:16px;bottom:14px;padding:5px 12px;border-radius:999px;background:rgba(7,21,42,.42);color:rgba(255,255,255,.85);font-size:12px;letter-spacing:.05em;pointer-events:none;transition:opacity 1.2s ease}
+#ocean-bg .ocean-hint.fade{opacity:0}
+#login,#info{position:relative;z-index:1}
+#loginPanel{background:rgba(255,255,255,.82);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 24px 70px rgba(7,21,42,.38)}
+#logo-box{background-image:none!important}
+</style>');
+}
+
 div
 (
     setID('main'),
