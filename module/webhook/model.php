@@ -304,8 +304,10 @@ class webhookModel extends model
      */
     public function send(string $objectType, int $objectID, string $actionType, int $actionID, string $actor = ''): bool
     {
+        $debugLog = dirname(dirname(__DIR__)) . '/tmp/log/webhook_debug.log';
         static $webhooks = array();
         if(!$webhooks) $webhooks = $this->getList();
+        error_log(date('Y-m-d H:i:s') . " [webhook->send] objectType=$objectType actionType=$actionType webhookCount=" . count($webhooks) . "\n", 3, $debugLog);
         if(!$webhooks) return true;
 
         /* 如果对象类型是瀑布，动作是提交审计或者审计，那么对象类型就是审批。*/
@@ -320,6 +322,7 @@ class webhookModel extends model
         foreach($webhooks as $id => $webhook)
         {
             $postData = $this->buildData($objectType, $objectID, $actionType, $actionID, $webhook);
+            error_log(date('Y-m-d H:i:s') . " [webhook->send loop] webhookId=$id type=$webhook->type postData=" . ($postData ? 'built' : 'empty') . "\n", 3, $debugLog);
             if(!$postData) continue;
 
             $needDelay = false;
@@ -341,6 +344,7 @@ class webhookModel extends model
             }
 
             $result = $this->fetchHook($webhook, $postData, $actionID);
+            error_log(date('Y-m-d H:i:s') . " [webhook->send result] webhookId=$id result=" . (is_string($result) ? substr($result, 0, 200) : json_encode($result)) . "\n", 3, $debugLog);
             if(!empty($result)) $this->saveLog($webhook, $actionID, $postData, (string)$result);
         }
         return !dao::isError();
@@ -359,27 +363,54 @@ class webhookModel extends model
      */
     public function buildData(string $objectType, int $objectID, string $actionType, int $actionID, object $webhook)
     {
+        $debugLog = dirname(dirname(__DIR__)) . '/tmp/log/webhook_debug.log';
+        error_log(date('Y-m-d H:i:s') . " [buildData] start objectType=$objectType objectID=$objectID actionType=$actionType actionID=$actionID webhookType=$webhook->type\n", 3, $debugLog);
+
         /* Validate data. */
         if(!isset($this->lang->action->label)) $this->loadModel('action');
-        if(!isset($this->lang->action->label->$actionType)) return false;
-        if(empty($this->config->objectTables[$objectType])) return false;
+        if(!isset($this->lang->action->label->$actionType))
+        {
+            error_log(date('Y-m-d H:i:s') . " [buildData] fail: action label not set\n", 3, $debugLog);
+            return false;
+        }
+        if(empty($this->config->objectTables[$objectType]))
+        {
+            error_log(date('Y-m-d H:i:s') . " [buildData] fail: objectTables not set for $objectType\n", 3, $debugLog);
+            return false;
+        }
         $action = $this->dao->select('*')->from(TABLE_ACTION)->where('id')->eq($actionID)->fetch();
-        if(!$action) return false;
+        if(!$action)
+        {
+            error_log(date('Y-m-d H:i:s') . " [buildData] fail: action not found actionID=$actionID\n", 3, $debugLog);
+            return false;
+        }
 
         if($webhook->products)
         {
             $webhookProducts = explode(',', trim($webhook->products, ','));
             $actionProduct   = explode(',', trim($action->product, ','));
             $intersect       = array_intersect($webhookProducts, $actionProduct);
-            if(!$intersect) return false;
+            if(!$intersect)
+            {
+                error_log(date('Y-m-d H:i:s') . " [buildData] fail: product filter mismatch\n", 3, $debugLog);
+                return false;
+            }
         }
-        if($webhook->executions && strpos(",$webhook->executions,", ",$action->execution,") === false) return false;
+        if($webhook->executions && strpos(",$webhook->executions,", ",$action->execution,") === false)
+        {
+            error_log(date('Y-m-d H:i:s') . " [buildData] fail: execution filter mismatch\n", 3, $debugLog);
+            return false;
+        }
 
         static $users = array();
         if(empty($users)) $users = $this->loadModel('user')->getList();
 
         $object         = $this->dao->select('*')->from($this->config->objectTables[$objectType])->where('id')->eq($objectID)->fetch();
-        if(!$object) return false;
+        if(!$object)
+        {
+            error_log(date('Y-m-d H:i:s') . " [buildData] fail: object not found table=" . $this->config->objectTables[$objectType] . "\n", 3, $debugLog);
+            return false;
+        }
 
         $host     = empty($webhook->domain) ? common::getSysURL() : $webhook->domain;
         $viewLink = $this->getViewLink($objectType == 'kanbancard' ? 'kanban' : $objectType, $objectType == 'kanbancard' ? $object->kanban : $objectID);

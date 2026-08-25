@@ -92,6 +92,9 @@ class messageModel extends model
     {
         if(commonModel::isTutorialMode()) return;
 
+        $debugLog = dirname(dirname(__DIR__)) . '/tmp/log/webhook_debug.log';
+        error_log(date('Y-m-d H:i:s') . " [message->send] objectType=$objectType objectID=$objectID actionType=$actionType actionID=$actionID\n", 3, $debugLog);
+
         $objectType     = strtolower($objectType);
         $messageSetting = $this->config->message->setting;
         if(is_string($messageSetting)) $messageSetting = json_decode($messageSetting, true);
@@ -134,7 +137,13 @@ class messageModel extends model
         if(isset($messageSetting['webhook']))
         {
             $actions = $messageSetting['webhook']['setting'];
-            if(isset($actions[$objectType]) && in_array($actionType, $actions[$objectType])) $this->loadModel('webhook')->send($objectType, $objectID, $actionType, $actionID, $actor);
+            $hasAction = isset($actions[$objectType]) && in_array($actionType, $actions[$objectType]);
+            error_log(date('Y-m-d H:i:s') . " [message->send webhook] hasWebhookSetting=yes hasAction=$hasAction objectActions=" . (isset($actions[$objectType]) ? json_encode($actions[$objectType]) : 'none') . "\n", 3, $debugLog);
+            if($hasAction) $this->loadModel('webhook')->send($objectType, $objectID, $actionType, $actionID, $actor);
+        }
+        else
+        {
+            error_log(date('Y-m-d H:i:s') . " [message->send webhook] hasWebhookSetting=no\n", 3, $debugLog);
         }
         if(isset($messageSetting['message']))
         {

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 English | [中文](Readme_zh.md)
 
 <p align="center"><a href="https://www.zentao.pm" target="_blank" rel="noopener noreferrer"><img src="doc/img/zentao-en.png" alt="ZenTao Logo"></a></p>
@@ -79,3 +80,6 @@ The features such as process control, process definition, project measurement, i
 ZenTao Cloud provides a flexible solution for users who prefer the SaaS service and running businesses anywhere and anytime. It's easy to use and super convenient in that it only needs one click to activate an account. Besides, ZenTao Cloud requires no maintenance and will keep updating automatically. With HTTPS agreement, your data will keep safe and no worry about information disclosure. Even better, data on ZenTao Cloud will backup automatically and users can download the backup file at any time.
 
 </details>
+=======
+# mt-management
+>>>>>>> ca048e7913038655671203bfbdbfd440cf86095e
